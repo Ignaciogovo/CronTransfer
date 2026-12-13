@@ -122,7 +122,9 @@ def final_programa(n,n2,data):
 
     print(mensaje)
     archivo.escribir_log(mensaje)
-    sys.exit(1)
+    # Código de salida honesto para cron/monitorización: antes salía siempre
+    # con 1, también cuando la transferencia había ido bien.
+    sys.exit(1 if n == 1 else 0)
 
 
 

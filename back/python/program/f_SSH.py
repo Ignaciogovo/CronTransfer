@@ -1,8 +1,15 @@
 import paramiko
 from datetime import datetime
 import os
+import shlex
 import shutil
 import cifradopass as cp
+
+
+def ruta_known_hosts():
+    # Junto a la clave de cifrado: si ese directorio es el volumen persistente
+    # de claves, las huellas de los servidores sobreviven a recrear el contenedor.
+    return os.getenv("CRONTRANSFER_KNOWN_HOSTS", "/.claves/known_hosts")
 
 
 
@@ -32,6 +39,15 @@ class operations_transfer:
         
     def connect(self):
         self.client = paramiko.SSHClient()
+        # Verificación de huella del servidor (antes AutoAddPolicy aceptaba
+        # cualquier clave en cada conexión: un intermediario podía hacerse
+        # pasar por el servidor y quedarse con la contraseña/clave).
+        # Primera conexión con un servidor: se guarda su huella en
+        # known_hosts (TOFU). Si luego cambia, la conexión se rechaza.
+        ruta_kh = ruta_known_hosts()
+        os.makedirs(os.path.dirname(ruta_kh) or ".", exist_ok=True)
+        if os.path.isfile(ruta_kh):
+            self.client.load_host_keys(ruta_kh)
         self.client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
         #Desencriptamos la contraseña si no es None
         if self.data["PASS"] != "NULL" and self.data["PASS"] is not None:
@@ -53,9 +69,17 @@ class operations_transfer:
             self.private_key = None
         try:
             if self.data["TIPO"]=='clave':
-                self.client.connect(self.host, port=self.port,username=self.username, pkey=self.private_key)
+                self.client.connect(self.host, port=self.port,username=self.username, pkey=self.private_key, timeout=30, banner_timeout=30, auth_timeout=30)
             else:
-                self.client.connect(self.host,port=self.port, username=self.username, password=password_ssh)
+                self.client.connect(self.host,port=self.port, username=self.username, password=password_ssh, timeout=30, banner_timeout=30, auth_timeout=30)
+            # Persistir la huella aprendida (primera conexión) para verificarla después
+            try:
+                self.client.save_host_keys(ruta_kh)
+                os.chmod(ruta_kh, 0o600)
+            except OSError as e:
+                mensaje="Aviso: no se pudo guardar known_hosts: "+str(e)
+                print(mensaje)
+                self.log.escribir_log(mensaje)
             return(0)
         except Exception as e:
             mensaje="Error al conectar con el servidor: "+str(e)
@@ -89,7 +113,7 @@ class operations_transfer:
             try:
                 # 
                 ruta=self.data["SOURCE"]
-                command='[ -f '+ruta+' ] && echo "archivo" || ([ -d '+ruta+' ] && echo "directorio" || echo "1")'
+                command='[ -f '+shlex.quote(ruta)+' ] && echo "archivo" || ([ -d '+shlex.quote(ruta)+' ] && echo "directorio" || echo "1")'
                 stdin, stdout, stderr = self.client.exec_command(command)
                 # stdin, stdout, stderr = self.client.exec_command(command)
                 # Mostrar la salida del comando
@@ -134,7 +158,7 @@ class operations_transfer:
             try:
                 # 
                 ruta=self.data["FINAL"]
-                command='[ -f '+ruta+' ] && echo "archivo" || ([ -d '+ruta+' ] && echo "directorio" || echo "1")'
+                command='[ -f '+shlex.quote(ruta)+' ] && echo "archivo" || ([ -d '+shlex.quote(ruta)+' ] && echo "directorio" || echo "1")'
                 stdin, stdout, stderr = self.client.exec_command(command)
                 # Mostrar la salida del comando
                 output = stdout.read().decode("utf-8")
@@ -194,7 +218,7 @@ class operations_transfer:
             no_install=[]
             for compresion in tipos_compresion:
                 # Ejecutar el comando zip en el servidor remoto a través de la conexión SSH
-                command= compresion+directorio+".zip "+directorio
+                command= compresion+shlex.quote(directorio+".zip")+" "+shlex.quote(directorio)
                 stdin, stdout, stderr = self.client.exec_command(command)
 
                 # Mostrar la salida del comando
@@ -263,7 +287,7 @@ class operations_transfer:
         control=self.connect()
         if control==1:
             return(1)
-        command='[ -f '+archivo+' ] && echo "archivo" || echo "1"'
+        command='[ -f '+shlex.quote(archivo)+' ] && echo "archivo" || echo "1"'
         stdin, stdout, stderr = self.client.exec_command(command)
         # stdin, stdout, stderr = self.client.exec_command(command)
         # Mostrar la salida del comando
