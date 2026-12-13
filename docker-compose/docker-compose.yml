@@ -1,23 +1,52 @@
-version: "3.1"
+# CronTransfer — arranque con Docker Compose v2
+# Uso: copia ../.env.example como ../.env, ajusta los valores y ejecuta
+#   docker compose -f docker-compose/docker-compose.yml up -d --build
 services:
   program:
-    image: cronapp:0.5
-    restart: unless-stopped
+    build:
+      context: ../back
+    image: crontransfer-program:latest
     container_name: program
-    environment:
-      - TZ=Europe/Madrid
-      - MYSQL_USER=user
-      - MYSQL_PASSWORD=password
-    volumes:
-      - ./log:/log
-      - /:/source # Ruta local --->  dejar el directorio /source del contenedor como tal.
-      # Las claves privadas y los archivos/directorios que se quieran compartir deben estar dentro del directorio compartido (source)
-  bbdd:
-    image: cronmysql:0.5
-    container_name: bbdd
-    environment:
-      - TZ=Europe/Madrid
-      - MYSQL_ROOT_PASSWORD=prueba
-      - MYSQL_USER=user
-      - MYSQL_PASSWORD=password
     restart: unless-stopped
+    env_file:
+      - ../.env
+    environment:
+      TZ: ${TZ:-Europe/Madrid}
+      MYSQL_HOST: bbdd
+      MYSQL_DATABASE: CronTransfer
+    volumes:
+      - ../log:/log
+      # Clave de cifrado persistente: sin esto, al recrear el contenedor las
+      # contraseñas SSH guardadas en la BD dejarían de poder descifrarse.
+      - claves:/.claves
+      # Solo la carpeta elegida, ya no la raíz entera del host.
+      - ${SOURCE_DIR:-../source}:/source
+    depends_on:
+      bbdd:
+        condition: service_healthy
+
+  bbdd:
+    build:
+      context: ../bbdd
+    image: crontransfer-bbdd:latest
+    container_name: bbdd
+    restart: unless-stopped
+    env_file:
+      - ../.env
+    environment:
+      TZ: ${TZ:-Europe/Madrid}
+      MYSQL_DATABASE: CronTransfer
+    volumes:
+      # Datos persistentes: antes no había volumen y al recrear el contenedor
+      # se perdían conexiones y servicios programados.
+      - bbdd-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 20s
+
+volumes:
+  claves:
+  bbdd-data:
