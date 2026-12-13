@@ -9,52 +9,79 @@
 
 ## Objetivo
 
+**Qué hace exactamente:** programas transferencias de archivos (importar o
+exportar, archivo o directorio) entre esta máquina y servidores Linux remotos
+por SSH/SFTP, con horario en formato cron. Las conexiones SSH (contraseña
+cifrada con Fernet o clave privada) y los servicios programados se guardan en
+MySQL y se gestionan con comandos dentro del contenedor (`cron_insert`,
+`cron_select`, `cron_run`, `cron_stop`, `cron_delete`...). La base de datos es
+la fuente de verdad: el crontab del contenedor se regenera desde ella en cada
+arranque.
+
+
 Crontransfer es un proyecto desarrollado en Python que utiliza tecnologías como Docker y MySQL para administrar y realizar transferencias programadas a otros servidores a través de SSH. Este programa permite automatizar procesos de transferencia de archivos desde un servidor a otro, y se programa en base a un horario específico en formato cron. La información necesaria para realizar las transferencias, como el horario, el servidor de origen y destino, y los archivos a transferir, se almacena en una base de datos MySQL, permitiendo una gestión centralizada y eficiente de todas las transferencias programadas. Con Crontransfer, se puede ahorrar tiempo en la gestión manual de transferencias y asegurar la seguridad de los datos transferidos mediante el uso de SSH.
 
 
 ## Instalación
 
-### Dos formas de instalación:
-- <a href="#2-Instalación-desde-dockerfile">1 Instalación desde dockerfile</a>
-- <a href="#2-Instalación-con-las-imágenes-incluidas-en-docker-hub">2 Instalación con las imágenes incluidas en docker hub</a>
+Requisitos: Docker con Compose v2 (`docker compose`).
 
-#### 1 Instalación desde dockerfile
-
-Clonamos el repositorio
 ```bash
-> git clone https://github.com/Ignaciogovo/CronTransfer.git
+git clone https://github.com/Ignaciogovo/CronTransfer.git
+cd CronTransfer
+
+# 1. Configuración: copia el ejemplo y pon contraseñas reales.
+#    El .env no se sube a git. No reutilices las contraseñas que la
+#    versión 0.5 traía escritas en el repositorio: están comprometidas.
+cp .env.example .env
+nano .env        # ajusta MYSQL_PASSWORD, MYSQL_ROOT_PASSWORD y SOURCE_DIR
+
+# 2. Carpeta compartida (claves privadas y archivos a transferir)
+mkdir -p source log
+
+# 3. Construir y arrancar (programa + base de datos)
+docker compose -f docker-compose/docker-compose.yml up -d --build
+
+# 4. Entrar al contenedor del programa
+docker exec -it program /bin/bash
+cron_help
 ```
 
-Accedemos a directorio back para crear la primera imagen 
+### Qué se guarda dónde (importante)
+
+- **Base de datos** (conexiones y servicios): volumen `bbdd-data`.
+- **Clave de cifrado** de las contraseñas SSH: volumen `claves`
+  (`/.claves/clave.key`). Si se pierde, las contraseñas SSH guardadas en la
+  base de datos **no se pueden descifrar**. Haz copia de seguridad de ambos
+  volúmenes juntos.
+- **Archivos a transferir y claves privadas**: la carpeta `SOURCE_DIR` del
+  `.env`, montada como `/source` (antes se montaba la raíz entera del host).
+- **Logs**: carpeta `log/` del repo.
+
+Al arrancar, el contenedor regenera la programación de cron desde la base de
+datos, así que recrearlo (`docker compose up -d --build`) ya no pierde los
+servicios programados ni invalida las contraseñas guardadas.
+
+### Configuración (`.env`)
+
+| Variable | Para qué |
+|---|---|
+| `MYSQL_USER` / `MYSQL_PASSWORD` | Usuario de la BD que usa el programa |
+| `MYSQL_ROOT_PASSWORD` | Root de MySQL (solo al inicializar el volumen) |
+| `SOURCE_DIR` | Carpeta local compartida como `/source` (ruta absoluta recomendada; si es relativa, se resuelve desde `docker-compose/`) |
+| `TZ` | Zona horaria (def. `Europe/Madrid`) |
+
+### Pruebas
+
 ```bash
-> cd back
-```
-Creamos la imagen cronbapp:latest
-```bash
-> docker build -t cronbapp:latest .
+python3 -m unittest discover -s tests -v
 ```
 
-Accedemos al directorio bbdd para crear la segunda imagen
-```bash
-> cd ../bbdd
-```
-Creamos la imagen cronbmysql:latest
-```bash
-> docker build -t cronbmysql:latest .
-```
+### Nota sobre las imágenes de Docker Hub (versión 0.5)
 
-Volvemos al direcorio principial
-```bash
-> cd ../bbdd
-```
-
-Ejecutamos el docker-compose
-```bash
-> docker-compose up -d
-```
-
-#### 2 Instalación con las imágenes incluidas en docker hub
-Ejecutar el archivo docker-compose: <a href="/recursos/CronTransfer/docker-compose.yml">docker-compose.yml</a> con sus respectivas modificaciones
+Las imágenes `ignaciogovoj/cronapp:0.5` y `ignaciogovoj/cronmysql:0.5` quedan
+obsoletas: traen credenciales escritas en la imagen y dependencias sin fijar.
+Usa la instalación desde el repo de arriba.
 
 ## Formas de uso
 Accedemos al contenedor docker:
