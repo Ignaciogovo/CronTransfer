@@ -1,23 +1,30 @@
-version: "3.1"
+# OBSOLETO (versión 0.5): las imágenes de Docker Hub traen credenciales
+# escritas en la imagen y dependencias sin fijar. Usa la instalación desde
+# el repositorio: ver "Instalación" en el README y docker-compose/docker-compose.yml.
+# Este archivo se conserva solo como referencia histórica y ya no contiene
+# ninguna contraseña.
 services:
   program:
     image: ignaciogovoj/cronapp:0.5
     restart: unless-stopped
     container_name: program
     environment:
-      - TZ=Europe/Madrid
-      - MYSQL_USER=user
-      - MYSQL_PASSWORD=password
+      TZ: Europe/Madrid
+      MYSQL_USER: ${MYSQL_USER:?define MYSQL_USER en el entorno o en un .env}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?define MYSQL_PASSWORD en el entorno o en un .env}
     volumes:
       - ./log:/log
-      - /:/source # Ruta local --->  dejar el directorio /source del contenedor como tal.
-      # Las claves privadas y los archivos/directorios que se quieran compartir deben estar dentro del directorio compartido (source)
+      - ${SOURCE_DIR:-./source}:/source
   bbdd:
     image: ignaciogovoj/cronmysql:0.5
     container_name: bbdd
     environment:
-      - TZ=Europe/Madrid
-      - MYSQL_ROOT_PASSWORD=prueba
-      - MYSQL_USER=user
-      - MYSQL_PASSWORD=password
+      TZ: Europe/Madrid
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?define MYSQL_ROOT_PASSWORD en el entorno o en un .env}
+      MYSQL_USER: ${MYSQL_USER:?define MYSQL_USER en el entorno o en un .env}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?define MYSQL_PASSWORD en el entorno o en un .env}
     restart: unless-stopped
+    volumes:
+      - bbdd-data:/var/lib/mysql
+volumes:
+  bbdd-data:
