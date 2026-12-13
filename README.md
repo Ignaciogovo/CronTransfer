@@ -51,6 +51,8 @@ Volvemos al direcorio principial
 Ejecutamos el docker-compose
 ```bash
 > docker-compose up -d
+
+> Antes de levantar el compose, crea un `.env` junto al `docker-compose.yml` con `MYSQL_PASSWORD` y `MYSQL_ROOT_PASSWORD` propias (plantilla en `.env.example`): sin ellas el compose no arranca, ya no hay contraseñas por defecto en el repositorio.
 ```
 
 #### 2 Instalación con las imágenes incluidas en docker hub
