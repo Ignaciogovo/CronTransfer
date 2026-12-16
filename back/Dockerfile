@@ -22,7 +22,6 @@ RUN apt-get install -y nano
 # Indicamos variables de entorno:
 ENV TZ Europe/Madrid
 ENV MYSQL_USER python
-ENV MYSQL_PASSWORD python
     # Al instalar tzdata permite seleccionar la zona horaria correcta en un menú. 
     #Esto no es útil al crear contenedores Docker por eso esta variable
 ENV DEBIAN_FRONTEND noninteractive 

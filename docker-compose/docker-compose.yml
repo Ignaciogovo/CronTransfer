@@ -7,7 +7,7 @@ services:
     environment:
       - TZ=Europe/Madrid
       - MYSQL_USER=user
-      - MYSQL_PASSWORD=password
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD:?Define MYSQL_PASSWORD en .env}
     volumes:
       - ./log:/log
       - /:/source # Ruta local --->  dejar el directorio /source del contenedor como tal.
@@ -17,7 +17,7 @@ services:
     container_name: bbdd
     environment:
       - TZ=Europe/Madrid
-      - MYSQL_ROOT_PASSWORD=prueba
+      - MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD:?Define MYSQL_ROOT_PASSWORD en .env}
       - MYSQL_USER=user
-      - MYSQL_PASSWORD=password
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD:?Define MYSQL_PASSWORD en .env}
     restart: unless-stopped
