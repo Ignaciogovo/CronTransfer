@@ -1,16 +1,6 @@
-# Paramiko: conexion ssh
-paramiko
-
-# sql:
-pymysql
-
-# Encriptar
-cryptography
-
-
-# ASCII
-art
-
-
-# tabulate --> Para tener la tabla de las consultas de una forma ordenada
-tabulate
+# Dependencias fijadas (actualizar de forma deliberada, probando el flujo)
+paramiko==5.1.0
+PyMySQL==1.2.4
+cryptography==51.0.1
+art==6.5
+tabulate==0.10.0

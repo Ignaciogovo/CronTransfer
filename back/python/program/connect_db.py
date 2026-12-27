@@ -1,29 +1,54 @@
-# Configuración metodo poo
-import pymysql
-import sys
+# Acceso a la base de datos (MySQL). Configuración por variables de entorno:
+# MYSQL_HOST (def. bbdd), MYSQL_PORT (def. 3306), MYSQL_DATABASE
+# (def. CronTransfer), MYSQL_USER y MYSQL_PASSWORD (obligatorias).
 import os
+import sys
+import time
+
+import pymysql
+
+
+def _config():
+    return {
+        "host": os.getenv("MYSQL_HOST", "bbdd"),
+        "port": int(os.getenv("MYSQL_PORT", "3306")),
+        "user": os.getenv("MYSQL_USER"),
+        "password": os.getenv("MYSQL_PASSWORD"),
+        "database": os.getenv("MYSQL_DATABASE", "CronTransfer"),
+        "charset": "utf8mb4",
+        "connect_timeout": 5,
+    }
+
+
+def esperar_base_de_datos(intentos=30, espera=2):
+    """Espera a que MySQL acepte conexiones (arranque de compose)."""
+    for intento in range(1, intentos + 1):
+        try:
+            conn = pymysql.connect(**_config())
+            conn.close()
+            return True
+        except pymysql.MySQLError as e:
+            print(f"Esperando a la base de datos ({intento}/{intentos}): {e}")
+            time.sleep(espera)
+    return False
 
 
 class DataBase:
     def __init__(self):
-        self.host = 'bbdd'
-        self.user = os.getenv("MYSQL_USER")
-        self.password = os.getenv("MYSQL_PASSWORD")
-        self.database = 'CronTransfer'
-        self.charset = 'utf8mb4'
+        config = _config()
+        self.host = config["host"]
+        self.user = config["user"]
+        self.password = config["password"]
+        self.database = config["database"]
+        self.charset = config["charset"]
+        self._config = config
         self.conn = None
-        
+
     def connect(self):
         try:
-            self.conn = pymysql.connect(
-                host=self.host, 
-                user=self.user, 
-                password=self.password, 
-                database=self.database, 
-                charset=self.charset
-            )
-        except:
-            print("No se puede conectar con el servidor de base de datos")
+            self.conn = pymysql.connect(**self._config)
+        except pymysql.MySQLError as e:
+            print(f"No se puede conectar con el servidor de base de datos: {e}")
             sys.exit(1)
 
     def disconnect(self):
